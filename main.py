@@ -2,11 +2,13 @@ import asyncio
 import logging
 import os
 import re
+import ssl
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 import httpx
+import truststore
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
@@ -56,6 +58,10 @@ _client = httpx.AsyncClient(
     base_url=BASE_URL,
     timeout=httpx.Timeout(30.0, connect=10.0),
     limits=httpx.Limits(max_connections=10),
+    # Verify TLS against the OS certificate store, not httpx's bundled certifi:
+    # antivirus or a company proxy that inspects TLS re-signs certificates with
+    # a root that only the OS store knows (e.g. Norton Web/Mail Shield).
+    verify=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
     # Header only, never the apikey query param: fetch() logs query params.
     headers={"Authorization": f"Apikey {API_KEY}"} if API_KEY else {},
 )
